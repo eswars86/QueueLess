@@ -216,3 +216,34 @@ Our team follows a collaborative GitHub workflow:
 ---
 
 **QueueLess – Your Time Matters. Your Queue, Simplified.** 🚀
+
+---
+
+## Day 1 local development
+
+The current implementation has a Vite/React client in `client/` and an Express/Mongoose API in `smart-queue-backend/`.
+
+### Configure the backend
+
+```powershell
+cd smart-queue-backend
+npm install
+Copy-Item .env.example .env
+```
+
+In the ignored `smart-queue-backend/.env`, set `MONGODB_URI` to the privately supplied, rotated MongoDB Atlas URI for `smartqueue`, and set a long random `JWT_SECRET`. Do not put real credentials in `.env.example`, source code, or the client. Allow your development IP in Atlas Network Access.
+
+Run the API with `npm run dev`. It only listens after MongoDB connects. Check `http://localhost:5000/api/health` for the database connection status.
+
+### Run the frontend
+
+```powershell
+cd client
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+The client uses `VITE_API_BASE_URL` (default `http://localhost:5000`) and calls the Express API only. Authentication endpoints are `POST /api/auth/register` and `POST /api/auth/login`; session verification uses `GET /api/auth/protected`.
+
+For this MVP, the bearer JWT is stored in browser `localStorage` to match the existing JSON-token API contract. This is accessible to JavaScript and therefore vulnerable to theft if the app has an XSS issue; an HTTP-only cookie is preferable for production. Queue/token generation, live tracking, and notifications are not part of Day 1.

@@ -73,7 +73,7 @@ const startServer = async () => {
         ? ` (${error.code})`
         : "";
     console.error(
-      `MongoDB connection failed${code}. ${error.message} Check the URI, credentials, and Atlas network access.`
+      `MongoDB connection failed${code}. Check MONGODB_URI and Atlas network access.`
     );
     await mongoose.disconnect();
     process.exitCode = 1;
