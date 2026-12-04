@@ -15,14 +15,15 @@ const createAdmin = async () => {
     throw safeError("Admin bootstrap is available only when NODE_ENV=development.");
   }
 
-  const { MONGODB_URI, ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-  if (!MONGODB_URI || !ADMIN_NAME || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
+  if (!mongoUri || !ADMIN_NAME || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
     throw safeError(
-      "Set MONGODB_URI, ADMIN_NAME, ADMIN_EMAIL, and ADMIN_PASSWORD in the local environment."
+      "Set MONGO_URI, ADMIN_NAME, ADMIN_EMAIL, and ADMIN_PASSWORD in the local environment."
     );
   }
-  if (/<[^>]+>/.test(MONGODB_URI)) {
-    throw safeError("Replace the placeholders in MONGODB_URI with private Atlas settings.");
+  if (/<[^>]+>/.test(mongoUri)) {
+    throw safeError("Replace the placeholders in MONGO_URI with private database settings.");
   }
   if (
     ADMIN_NAME.trim().length < 2 ||
@@ -35,12 +36,9 @@ const createAdmin = async () => {
   }
 
   try {
-    await mongoose.connect(MONGODB_URI, {
-      dbName: "smartqueue",
-      serverSelectionTimeoutMS: 5000,
-    });
+    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 });
   } catch (_error) {
-    throw safeError("Could not connect to MongoDB. Check MONGODB_URI and Atlas network access.");
+    throw safeError("Could not connect to MongoDB. Check MONGO_URI and network access.");
   }
 
   const email = ADMIN_EMAIL.trim().toLowerCase();
@@ -54,7 +52,7 @@ const createAdmin = async () => {
     name: ADMIN_NAME.trim(),
     email,
     password,
-    role: "admin",
+    role: "ADMIN",
   });
   console.log("Development admin account created.");
 };

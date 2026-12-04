@@ -1,6 +1,12 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+const normalizeRole = (role) => {
+  if (role === "admin" || role === "ADMIN") return "ADMIN";
+  if (role === "staff" || role === "STAFF") return "STAFF";
+  return "CUSTOMER";
+};
+
 const authenticate = async (req, res, next) => {
   const authorization = req.get("authorization");
   const match = authorization && authorization.match(/^Bearer\s+(.+)$/i);
@@ -20,7 +26,6 @@ const authenticate = async (req, res, next) => {
   } catch (_error) {
     return res.status(401).json({ message: "Invalid or expired token." });
   }
-
   if (!payload || typeof payload !== "object" || typeof payload.sub !== "string") {
     return res.status(401).json({ message: "Invalid or expired token." });
   }
@@ -32,7 +37,9 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(payload.sub).select("_id name email role");
+    const user = await User.findById(payload.sub).select(
+      "_id name email role serviceCenterId"
+    );
     if (!user) {
       return res.status(401).json({ message: "Invalid or expired token." });
     }
@@ -41,12 +48,18 @@ const authenticate = async (req, res, next) => {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: normalizeRole(user.role),
+      serviceCenterId: user.serviceCenterId?.toString() || null,
     };
     return next();
   } catch (error) {
     return next(error);
   }
+};
+
+const optionalAuthenticate = (req, res, next) => {
+  if (!req.get("authorization")) return next();
+  return authenticate(req, res, next);
 };
 
 const authorizeRoles = (...allowedRoles) => (req, res, next) => {
@@ -59,4 +72,9 @@ const authorizeRoles = (...allowedRoles) => (req, res, next) => {
   return next();
 };
 
-module.exports = { authenticate, authorizeRoles };
+module.exports = {
+  authenticate,
+  authorizeRoles,
+  normalizeRole,
+  optionalAuthenticate,
+};

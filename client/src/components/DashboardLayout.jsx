@@ -1,7 +1,9 @@
 import { useAuth } from "../context/AuthContext.jsx";
+import { useNavigate } from "react-router-dom";
 
 function DashboardLayout({ user, roleLabel, children }) {
   const { signOut } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <div className="dashboard-layout">
@@ -34,7 +36,10 @@ function DashboardLayout({ user, roleLabel, children }) {
           </div>
           <div className="dashboard-topbar-actions">
             <span className="topbar-user">{user.email}</span>
-            <button className="dashboard-signout" type="button" onClick={signOut}>
+            <button className="dashboard-signout" type="button" onClick={() => {
+              signOut();
+              navigate("/");
+            }}>
               <span aria-hidden="true">↗</span> Log out
             </button>
           </div>

@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import FormInput from "../components/FormInput.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 function Login() {
-  const { signIn, status, user } = useAuth();
+  const { signIn, status, user, retryAuthentication } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const formRef = useRef(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -17,10 +18,10 @@ function Login() {
     return <div className="page-loading" role="status">Checking your session...</div>;
   }
   if (status === "error") {
-    return <div className="page-loading error-panel" role="alert">Unable to verify your session. Refresh the page to try again.</div>;
+    return <div className="page-loading error-panel" role="alert"><p>Unable to verify your session.</p><button className="button" type="button" onClick={retryAuthentication}>Retry</button></div>;
   }
   if (user) {
-    return <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />;
+    return <Navigate to={["admin", "staff"].includes(user.role) ? "/admin" : "/"} replace />;
   }
 
   async function handleSubmit(event) {
@@ -29,12 +30,21 @@ function Login() {
     setIsSubmitting(true);
     try {
       const signedInUser = await signIn({ email: email.trim(), password });
-      const dashboard = signedInUser.role === "admin" ? "/admin" : "/dashboard";
+      const dashboard = ["admin", "staff"].includes(signedInUser.role) ? "/admin" : "/";
       const requestedPath = location.state?.from;
-      navigate(
-        requestedPath === dashboard ? requestedPath : dashboard,
-        { replace: true }
-      );
+      if (signedInUser.role === "user" && location.state?.bookingCenterId) {
+        navigate("/", {
+          replace: true,
+          state: {
+            bookingCenterId: location.state.bookingCenterId,
+          },
+        });
+      } else {
+        navigate(
+          requestedPath === dashboard ? requestedPath : dashboard,
+          { replace: true }
+        );
+      }
     } catch (submitError) {
       setError(submitError.message || "Unable to log in. Please try again.");
     } finally {
@@ -56,7 +66,7 @@ function Login() {
           <h2>Log in to QueueLess</h2>
           <p>Enter your account details to continue.</p>
         </div>
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form ref={formRef} className="auth-form" onSubmit={handleSubmit}>
           <FormInput
             id="email"
             label="Email address"
@@ -86,7 +96,7 @@ function Login() {
               </button>
             }
           />
-          {error && <p className="form-message form-error" role="alert">{error}</p>}
+          {error && <div className="form-message form-error" role="alert"><span>{error}</span><button type="button" className="form-retry" onClick={() => formRef.current?.requestSubmit()}>Retry</button></div>}
           <button className="button auth-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting ? <><span className="spinner" /> Logging in...</> : "Log in"}
           </button>

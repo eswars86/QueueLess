@@ -1,4 +1,4 @@
-import { apiRequest } from "./api.js";
+import { apiRequest } from "../api/client.js";
 
 const TOKEN_KEY = "queueless_token";
 
