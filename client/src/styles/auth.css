@@ -158,12 +158,27 @@
 
 .form-message {
   margin: -4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   line-height: 1.5;
 }
 
 .form-error {
   color: #b44249;
+}
+
+.form-retry {
+  margin-left: auto;
+  padding: 3px 7px;
+  color: inherit;
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
 }
 
 .form-success {

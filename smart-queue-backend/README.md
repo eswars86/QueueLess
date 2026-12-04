@@ -1,84 +1,84 @@
-# Smart Queue Backend (Day 1)
+# Smart Queue Backend
 
-Express and Mongoose API for registration, login, JWT authentication, and role-based access.
+Node.js, Express, MongoDB/Mongoose, JWT, and Socket.IO API for service centers, digital tokens, queue operations, and live updates.
 
-## Setup
+## Structure
 
-Requires Node.js 18 or newer and a MongoDB Atlas connection string.
-
-1. From this directory, install dependencies: `npm install`.
-2. Copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`).
-3. Set `MONGODB_URI` in the ignored `.env` to the privately supplied, rotated Atlas connection string for the `smartqueue` database. Percent-encode reserved URI characters in the password. Set `JWT_SECRET` to a long random secret, `JWT_EXPIRES_IN` (for example `1d`), `PORT` (for example `5000`), and `CLIENT_URL` to your frontend origin. Multiple allowed origins can be comma-separated. Never put the real URI in source control or frontend files.
-4. Ensure the Atlas network access list allows your development machine.
-5. Start with `npm run dev`, or use `npm start` for production.
-
-The server connects to MongoDB before it starts accepting requests and selects the `smartqueue` database. If the URI is missing, still contains placeholders, or the Atlas connection fails, startup exits with an error. `GET /api/health` reports `database: "connected"` after successful startup.
-
-## API
-
-All request bodies are JSON.
-
-### Register
-
-`POST http://localhost:5000/api/auth/register`
-
-```json
-{
-  "name": "Alex User",
-  "email": "alex@example.com",
-  "password": "a-strong-password"
-}
+```text
+smart-queue-backend/
+├── config/       db.js
+├── controllers/  authController.js, centerController.js, tokenController.js
+├── middleware/   authMiddleware.js, errorHandler.js, validateRequest.js
+├── models/       User.js, ServiceCenter.js, Token.js, QueueCounter.js
+├── routes/       authRoutes.js, centerRoutes.js, tokenRoutes.js, adminRoutes.js
+├── scripts/      createAdmin.js, seedCenters.js
+├── socket/       index.js
+├── utils/        asyncHandler.js, queue.js
+├── api-tests.http
+└── server.js
 ```
 
-Success (`201`):
+## Install and run
 
-```json
-{
-  "message": "Registration successful.",
-  "user": {
-    "id": "USER_ID",
-    "name": "Alex User",
-    "email": "alex@example.com",
-    "role": "user",
-    "createdAt": "2026-01-01T00:00:00.000Z",
-    "updatedAt": "2026-01-01T00:00:00.000Z"
-  }
-}
+Requires Node.js 18.11+ and MongoDB (local or Atlas).
+
+```sh
+npm install
 ```
 
-Duplicate email returns `409`; invalid input returns `400`. A client-supplied `role` is ignored.
+Copy `.env.example` to `.env`, set a long random `JWT_SECRET`, and configure `MONGO_URI`. The example points to local MongoDB at `mongodb://localhost:27017/smart_queue`. Atlas URIs are supported; percent-encode reserved characters in credentials. `.env` is ignored by Git.
 
-### Login
-
-`POST http://localhost:5000/api/auth/login`
-
-```json
-{
-  "email": "alex@example.com",
-  "password": "a-strong-password"
-}
+```sh
+npm run seed:centers
+npm run dev
 ```
 
-Success (`200`) returns `message`, a signed `token`, and safe `user` information. Incorrect credentials return `401`.
+The server connects to MongoDB and prepares model indexes before listening. `GET /api/health` reports API/database readiness. `npm start` runs production mode. If startup reports `EADDRINUSE`, another process already owns `PORT` (5000 by default); stop that backend process or set a different `PORT` before starting another instance.
 
-### Protected routes
+## Authentication and authorization
 
-Send `Authorization: Bearer <token>`:
+- `POST /api/auth/register` creates a customer account. Submitted role fields are ignored. Customer responses preserve the existing React client's `role: "user"` contract.
+- `POST /api/auth/login` returns a JWT and safe user data.
+- `GET /api/auth/protected` verifies the current session.
+- `POST /api/auth/staff` creates a staff account and requires an `ADMIN` JWT.
+- `POST /api/centers` and `POST /api/admin/next-customer` require `ADMIN` or assigned `STAFF` access as appropriate.
+- Bootstrap the first admin only in development by setting `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`, then running `npm run admin:create`. Production admin provisioning should use a protected deployment procedure.
 
-| Method | URL | Access |
+The persisted user roles are `CUSTOMER`, `STAFF`, and `ADMIN`. `CUSTOMER` is deliberately separate from staff/admin privileges so public React registration cannot grant queue-management permissions.
+
+## Queue endpoints
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/auth/protected` | Any authenticated user |
-| GET | `/api/auth/user-only` | Users |
-| GET | `/api/auth/admin-only` | Admins |
+| GET | `/api/centers` | List active service centers |
+| POST | `/api/centers` | Create service center (admin) |
+| POST | `/api/tokens/generate` | Generate a sequential daily token |
+| GET | `/api/tokens/:tokenId/status` | Read live queue position and wait estimate |
+| PATCH | `/api/tokens/:tokenId/status` | Cancel (matching phone) or skip (staff/admin) |
+| POST | `/api/admin/next-customer` | Complete serving token and call oldest waiter |
 
-Missing/invalid/expired tokens return `401`; an authenticated user with the wrong role receives `403`.
+Tokens use a UTC `queueDate` (`YYYY-MM-DD`). A customer phone number can have only one active token per center/day. A second active request returns `409` and the existing token. Queue counters and database indexes protect sequence generation and active-token/serving invariants under concurrent requests. ETA is `peopleAhead × averageServiceTimeMinutes`, plus one service unit while another token is serving.
 
-### Development-only admin account
+Public cancellation requires the token's matching customer phone. Skipping and staff queue controls require a JWT. Staff are restricted to their assigned center.
 
-For local development only, set `NODE_ENV=development`, `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the ignored `.env`, then run `npm run admin:create`. The script refuses to run outside development and refuses to overwrite an existing account. Do not use this bootstrap flow for production.
+## Socket.IO
 
-## Frontend integration
+Connect to the same origin as the API and emit:
 
-The React client is in `../client`. Its `VITE_API_BASE_URL` points to this Express API. Registration returns a safe user but does not log the user in; the client then asks them to log in. Login returns a bearer token, and the client verifies restored sessions with `GET /api/auth/protected`.
+```js
+socket.emit("join_center", { serviceCenterId }, (result) => {
+  // { joined: true, serviceCenterId } or { error }
+});
+```
 
-The current MVP stores the bearer token in browser `localStorage` because the API returns it in JSON rather than setting an HTTP-only cookie. JavaScript running on the origin can access this token, so an XSS issue could expose it. Use HTTPS and trusted dependencies, and consider migrating to a secure, HTTP-only, same-site cookie before production.
+The server broadcasts `queue:updated` after generation, status changes, and queue advancement. It includes `serviceCenterId`, `queueDate`, `currentlyServingToken`, and `waitingCount`. `token:called` includes `{ tokenId, tokenNumber, customerPhone, phase }` when a token starts serving (`phase: "SERVING"`) or reaches exactly one waiting person ahead (`phase: "NEXT"`). The phone is masked to its last four digits because center rooms are publicly joinable; the next-up notification is emitted once per token.
+
+Express and Socket.IO use `CLIENT_URL` for CORS. Multiple comma-separated origins are supported.
+
+## REST Client
+
+Open `api-tests.http` with the VS Code REST Client extension. Set its admin credentials and replace `centerId` / `tokenId` variables with IDs returned by the preceding requests. Run register then login, use admin login to create centers/staff and advance the queue, then generate a token twice to verify duplicate rejection.
+
+## Frontend
+
+The existing React app uses `VITE_API_BASE_URL` and continues to receive lower-case `user` / `admin` roles for its current route guards. Staff receive `role: "staff"`; authorization is enforced server-side independently of client routes.

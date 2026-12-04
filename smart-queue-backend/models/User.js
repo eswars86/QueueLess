@@ -25,9 +25,16 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "admin"],
-      default: "user",
+      enum: ["CUSTOMER", "STAFF", "ADMIN"],
+      default: "CUSTOMER",
       required: true,
+    },
+    serviceCenterId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ServiceCenter",
+      required() {
+        return this.role === "STAFF";
+      },
     },
   },
   {

@@ -1,0 +1,137 @@
+@baseUrl = http://localhost:5000
+@adminEmail = replace-with-admin-email
+@adminPassword = replace-with-admin-password
+@customerEmail = day2-customer@example.test
+@customerPassword = Strong-test-password-2026
+@centerId = replace-with-service-center-id
+@tokenId = replace-with-generated-token-id
+@customerPhone = +15551234567
+@cancelTokenId = replace-with-cancellation-token-id
+@cancelCustomerPhone = +15557654321
+
+### Health
+GET {{baseUrl}}/api/health
+
+### Register a customer (role is always CUSTOMER; supplied role is ignored)
+# @name registerCustomer
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Queue Test Customer",
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}",
+  "role": "ADMIN"
+}
+
+### Duplicate registration - expected 409 after the first registration
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Queue Test Customer",
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}"
+}
+
+### Customer login
+# @name customerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}"
+}
+
+### Admin login
+# @name adminLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### List active service centers
+GET {{baseUrl}}/api/centers
+
+### Create a service center (admin bearer token required)
+POST {{baseUrl}}/api/centers
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "REST Client Test Center",
+  "category": "Clinic",
+  "address": "123 Test Avenue, Test City",
+  "averageServiceTimeMinutes": 7
+}
+
+### Create staff for a center (admin bearer token required)
+POST {{baseUrl}}/api/auth/staff
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "Test Queue Staff",
+  "email": "day2-staff@example.test",
+  "password": "Strong-test-password-2026",
+  "serviceCenterId": "{{centerId}}"
+}
+
+### Generate a token
+# @name generateToken
+POST {{baseUrl}}/api/tokens/generate
+Content-Type: application/json
+
+{
+  "serviceCenterId": "{{centerId}}",
+  "customerName": "Queue Test Customer",
+  "customerPhone": "{{customerPhone}}",
+  "serviceType": "General consultation"
+}
+
+### Duplicate active token - expected 409; use same center and phone
+POST {{baseUrl}}/api/tokens/generate
+Content-Type: application/json
+
+{
+  "serviceCenterId": "{{centerId}}",
+  "customerName": "Queue Test Customer",
+  "customerPhone": "{{customerPhone}}",
+  "serviceType": "General consultation"
+}
+
+### Check token queue position and estimated wait
+GET {{baseUrl}}/api/tokens/{{tokenId}}/status
+
+### Generate a second token to test cancellation without completing the first
+POST {{baseUrl}}/api/tokens/generate
+Content-Type: application/json
+
+{
+  "serviceCenterId": "{{centerId}}",
+  "customerName": "Queue Test Customer",
+  "customerPhone": "{{cancelCustomerPhone}}",
+  "serviceType": "General consultation"
+}
+
+### Cancel the second waiting token (set cancelTokenId from the previous response)
+PATCH {{baseUrl}}/api/tokens/{{cancelTokenId}}/status
+Content-Type: application/json
+
+{
+  "status": "CANCELLED",
+  "customerPhone": "{{cancelCustomerPhone}}"
+}
+
+### Advance queue (admin bearer token required)
+POST {{baseUrl}}/api/admin/next-customer
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "serviceCenterId": "{{centerId}}"
+}

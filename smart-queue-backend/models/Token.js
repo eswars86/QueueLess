@@ -2,51 +2,112 @@ const mongoose = require("mongoose");
 
 const tokenSchema = new mongoose.Schema(
   {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-      index: true,
-    },
     tokenNumber: {
       type: String,
       required: true,
       trim: true,
       maxlength: 30,
     },
-    serviceCenter: {
+    sequence: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    serviceCenterId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ServiceCenter",
+      required: true,
+    },
+    customerName: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 150,
+      maxlength: 100,
     },
-    queueDate: {
-      type: Date,
+    customerPhone: {
+      type: String,
       required: true,
-      default: () => {
-        const now = new Date();
-        return new Date(
-          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-        );
-      },
+      trim: true,
+      maxlength: 30,
+    },
+    serviceType: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
     },
     status: {
       type: String,
-      enum: ["waiting", "called", "serving", "completed", "cancelled", "skipped"],
-      default: "waiting",
+      enum: ["WAITING", "SERVING", "COMPLETED", "CANCELLED", "SKIPPED"],
+      default: "WAITING",
       required: true,
-      index: true,
+    },
+    queueDate: {
+      type: String,
+      required: true,
+      match: /^\d{4}-\d{2}-\d{2}$/,
+    },
+    servedAt: {
+      type: Date,
+      default: null,
+    },
+    completedAt: {
+      type: Date,
+      default: null,
+    },
+    nextNotifiedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+      select: false,
     },
   },
   {
     timestamps: true,
+    toJSON: {
+      virtuals: true,
+      transform(_document, returnedObject) {
+        delete returnedObject.isActive;
+        delete returnedObject.sequence;
+        delete returnedObject.nextNotifiedAt;
+        delete returnedObject.__v;
+        return returnedObject;
+      },
+    },
   }
 );
 
 tokenSchema.index(
-  { serviceCenter: 1, queueDate: 1, tokenNumber: 1 },
-  { unique: true }
+  { serviceCenterId: 1, customerPhone: 1, status: 1 },
+  { name: "center_phone_status" }
 );
-tokenSchema.index({ serviceCenter: 1, queueDate: 1, status: 1, createdAt: 1 });
+tokenSchema.index(
+  { serviceCenterId: 1, customerPhone: 1, queueDate: 1 },
+  {
+    name: "one_active_token_per_customer_daily",
+    unique: true,
+    partialFilterExpression: { isActive: true },
+  }
+);
+tokenSchema.index(
+  { serviceCenterId: 1, queueDate: 1, sequence: 1 },
+  { name: "unique_daily_center_sequence", unique: true }
+);
+tokenSchema.index(
+  { serviceCenterId: 1, queueDate: 1, status: 1, createdAt: 1 },
+  { name: "daily_queue_order" }
+);
+tokenSchema.index(
+  { serviceCenterId: 1, queueDate: 1 },
+  {
+    name: "one_serving_token_per_center",
+    unique: true,
+    partialFilterExpression: { status: "SERVING" },
+  }
+);
 
 module.exports = mongoose.model("Token", tokenSchema);

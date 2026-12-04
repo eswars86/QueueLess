@@ -32,6 +32,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    window.localStorage.removeItem("queueless_demo_queue");
+    window.localStorage.removeItem("queueless_demo_admin");
     verifySession();
   }, [verifySession]);
 

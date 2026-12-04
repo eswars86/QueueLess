@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext.jsx";
 import "./styles/global.css";
 import "./styles/auth.css";
 import "./styles/dashboard.css";
+import "./styles/queue.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
