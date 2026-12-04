@@ -1,9 +1,18 @@
 import axios from "axios";
 
-export const API_BASE_URL = (
+const configuredApiUrl = (
   import.meta.env.VITE_API_URL
   || import.meta.env.VITE_API_BASE_URL
-  || "http://localhost:5000"
+);
+const productionApiUrl = "https://queueless-backend-bb76.onrender.com";
+const isLocalApiUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(
+  configuredApiUrl || ""
+);
+
+export const API_BASE_URL = (
+  import.meta.env.PROD
+    ? (!configuredApiUrl || isLocalApiUrl ? productionApiUrl : configuredApiUrl)
+    : configuredApiUrl || "http://localhost:5000"
 ).replace(/\/+$/, "");
 
 export class ApiError extends Error {

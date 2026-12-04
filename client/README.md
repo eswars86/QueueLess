@@ -19,7 +19,7 @@ React + Vite frontend for the Smart Digital Queue Management System.
    npm run dev
    ```
 
-The client uses `VITE_API_URL=http://localhost:5000` from `.env`. Copy `.env.example` to `.env` on a new machine if needed. The backend must have valid MongoDB and JWT configuration in its own `.env`.
+Local development uses `VITE_API_URL=http://localhost:5000` from `.env`; production builds use `https://queueless-backend-bb76.onrender.com` by default. A Vercel `VITE_API_URL` override is honored unless it points to localhost, which production builds reject. Set the Vercel project Root Directory to `client`, and set the Render `CLIENT_URL` environment variable to the exact deployed Vercel origin. The backend must have valid MongoDB and JWT configuration in its own environment.
 
 ## Live customer queue
 
